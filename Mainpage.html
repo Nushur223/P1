@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | AuctionGene AI</title>
+    <link rel="icon" href="https://fav.farm/🏎️" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .glass-card { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .sidebar-link:hover { background: rgba(59, 130, 246, 0.1); border-right: 3px solid #3b82f6; }
+        body { background: #0f172a; color: white; overflow-x: hidden; }
+        
+        #geminiBox {
+            display: none;
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 400px;
+            height: 600px;
+            z-index: 1000;
+            transition: opacity 0.3s ease;
+            flex-direction: column;
+        }
+        .chat-gradient {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+        }
+        /* Custom scrollbar for chat */
+        #chatHistory::-webkit-scrollbar { width: 4px; }
+        #chatHistory::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+    </style>
+</head>
+<body class="font-sans flex min-h-screen">
+
+    <aside class="w-64 border-r border-white/10 hidden lg:flex flex-col p-6 sticky top-0 h-screen">
+        <div class="flex items-center gap-3 mb-10">
+           
+            <span class="font-black text-xl tracking-tighter text-blue-500">GENE</span>
+        </div>
+        <nav class="space-y-2 flex-grow">
+            <a href="#" class="sidebar-link flex items-center gap-3 p-3 rounded-lg text-blue-400 bg-blue-500/10"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+            <a href="#" class="sidebar-link flex items-center gap-3 p-3 rounded-lg text-gray-400 hover:text-white transition"><i class="fa-solid fa-gavel"></i> Active Auctions</a>
+            <a href="#" class="sidebar-link flex items-center gap-3 p-3 rounded-lg text-gray-400 hover:text-white transition"><i class="fa-solid fa-car"></i> My Inventory</a>
+        </nav>
+        <div class="mt-auto pt-6 border-t border-white/10">
+            <button id="openGemini" class="flex items-center gap-3 w-full p-4 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 transition-all transform hover:scale-105 shadow-lg shadow-blue-500/20 font-bold">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Use Gemini
+            </button>
+        </div>
+    </aside>
+
+    <div id="geminiBox" class="glass-card chat-gradient rounded-3xl shadow-2xl overflow-hidden border border-white/20">
+        <div class="p-4 border-b border-white/10 flex justify-between items-center bg-white/5">
+            <div class="flex items-center gap-2">
+                <div id="aiStatus" class="w-2 h-2 bg-blue-500 rounded-full"></div>
+                <span class="font-bold text-xs tracking-widest uppercase">Gemini Intelligence</span>
+            </div>
+            <button id="closeGemini" class="text-gray-400 hover:text-white transition"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div id="chatHistory" class="flex-grow p-4 overflow-y-auto space-y-4 text-sm">
+            <div class="bg-blue-600/10 p-3 rounded-2xl rounded-tl-none border border-blue-500/20 max-w-[85%]">
+                Welcome to AuctionGene. I am Gemini. I can help you analyze vehicle market data or explain our platform features. How can I assist you?
+            </div>
+        </div>
+
+        <form id="geminiForm" class="p-4 border-t border-white/10 bg-white/5">
+            <div class="relative flex items-center">
+                <input type="text" id="userInput" autocomplete="off" placeholder="Ask anything about car auctions..." 
+                    class="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 pr-10 focus:border-blue-500 outline-none text-xs text-white">
+                <button type="submit" class="absolute right-3 text-blue-500 hover:text-blue-400 transition-colors">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <main class="flex-grow p-8">
+        <header class="flex justify-between items-center mb-10">
+            <div>
+                <h1 class="text-3xl font-bold">Showroom Console</h1>
+                <p class="text-gray-400 text-sm italic">System Status: <span class="text-green-500 font-mono">Verified Access</span></p>
+            </div>
+            <button class="bg-blue-600 hover:bg-blue-500 py-3 px-6 rounded-xl font-bold transition-transform active:scale-95">Host New Auction</button>
+        </header>
+
+        <div id="auctionGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <div class="col-span-full py-20 text-center border-2 border-dashed border-white/10 rounded-3xl">
+                <i class="fa-solid fa-car-side text-4xl text-gray-800 mb-4"></i>
+                <p class="text-gray-500 italic">No auctions currently running.</p>
+            </div>
+        </div>
+    </main>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
+
+    // 1. Your API Key
+    const API_KEY = "AIzaSyBUQP5S0UR9XMdU-vtzHw3yLLhMw9UGbI0";
+    const genAI = new GoogleGenerativeAI(API_KEY);
+
+    // 2. USE THE 2026 STABLE MODEL
+    // 'gemini-1.5-flash' is now retired. We use 'gemini-2.5-flash'
+    const model = genAI.getGenerativeModel({ 
+        model: "gemini-2.5-flash",
+        systemInstruction: "Your name is Gemini. You are the official AI assistant for AuctionGene. Help users manage their car showroom and auctions with expert automotive knowledge."
+    });
+
+    const chatHistory = document.getElementById('chatHistory');
+    const geminiForm = document.getElementById('geminiForm');
+    const userInput = document.getElementById('userInput');
+    const aiStatus = document.getElementById('aiStatus');
+
+    function addMessage(text, isUser = false) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = isUser 
+            ? "bg-white/5 p-3 rounded-2xl rounded-tr-none border border-white/10 max-w-[85%] ml-auto text-right text-gray-300"
+            : "bg-blue-600/10 p-3 rounded-2xl rounded-tl-none border border-blue-500/20 max-w-[85%] text-blue-100";
+        msgDiv.innerText = text;
+        chatHistory.appendChild(msgDiv);
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+    }
+
+    geminiForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const prompt = userInput.value.trim();
+        if (!prompt) return;
+
+        addMessage(prompt, true);
+        userInput.value = '';
+        aiStatus.classList.add('animate-pulse', 'bg-purple-500');
+
+        try {
+            // Using the modern generateContent method
+            const result = await model.generateContent(prompt);
+            const response = await result.response;
+            const text = response.text();
+            addMessage(text, false);
+        } catch (err) {
+            console.error("Gemini Error:", err);
+            // If 2.5 fails, try the experimental 3.0 version as a backup
+            addMessage("Re-routing through secondary neural link...", false);
+            try {
+                const backupModel = genAI.getGenerativeModel({ model: "gemini-3-flash-preview" });
+                const backupResult = await backupModel.generateContent(prompt);
+                addMessage(backupResult.response.text(), false);
+            } catch (backupErr) {
+                addMessage("System Error: Please ensure 'Generative Language API' is enabled in your Google Cloud Console.", false);
+            }
+        } finally {
+            aiStatus.classList.remove('animate-pulse', 'bg-purple-500');
+        }
+    });
+
+    // UI Controls (Open/Close)
+    const geminiBox = document.getElementById('geminiBox');
+    document.getElementById('openGemini').onclick = () => {
+        geminiBox.style.display = 'flex';
+        setTimeout(() => geminiBox.style.opacity = '1', 10);
+    };
+    document.getElementById('closeGemini').onclick = () => {
+        geminiBox.style.opacity = '0';
+        setTimeout(() => geminiBox.style.display = 'none', 300);
+    };
+</script>
+
+   
+</body>
+</html>
